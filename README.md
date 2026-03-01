@@ -1,63 +1,29 @@
-# 🏥 Patient Management System
+# Patient Management System
 
 A cloud-native, microservices-based patient management system built with **Java 21**, **Spring Boot 3**, **gRPC**, **Apache Kafka**, and deployed via **AWS CDK** on **LocalStack**.
 
 ---
 
-## 📐 Architecture Overview
+## Services
 
-```
-                          ┌─────────────────┐
-                          │   API Gateway   │  :4004
-                          │ (Spring Cloud)  │
-                          └────────┬────────┘
-                                   │ Routes + JWT Validation
-              ┌────────────────────┼──────────────────────┐
-              │                    │                      │
-    ┌─────────▼──────┐   ┌─────────▼──────┐              │
-    │  Auth Service  │   │Patient Service │              │
-    │   :4005        │   │   :4000        │              │
-    │  (PostgreSQL)  │   │  (PostgreSQL)  │              │
-    └────────────────┘   └────────┬───────┘              │
-                                  │ gRPC :9001            │
-                         ┌────────▼───────┐              │
-                         │Billing Service │              │
-                         │  :4001 / :9001 │              │
-                         └────────────────┘              │
-                                                          │
-                         ┌────────────────────────────────▼──┐
-                         │       Analytics Service  :4002     │
-                         │       (Kafka Consumer)             │
-                         └───────────────────────────────────┘
-
-                 ┌───────────────────┐
-                 │  Apache Kafka     │  (MSK on LocalStack)
-                 │  (Event Streaming)│
-                 └───────────────────┘
-```
+| Service              | Port(s)        | Description                                                       |
+|----------------------|----------------|-------------------------------------------------------------------|
+| **API Gateway**      | `4004`         | Spring Cloud Gateway — routes all inbound traffic, validates JWTs |
+| **Auth Service**     | `4005`         | Issues & validates JWT tokens, user login                         |
+| **Patient Service**  | `4000`         | CRUD for patient records; publishes events to Kafka via gRPC      |
+| **Billing Service**  | `4001`, `9001` | gRPC server for billing account management                        |
+| **Analytics Service**| `4002`         | Kafka consumer that processes patient events                      |
+| **Infrastructure**   | —              | AWS CDK stack (deployed to LocalStack)                            |
 
 ---
 
-## 🧩 Services
-
-| Service              | Port(s)      | Description                                                       |
-|----------------------|--------------|-------------------------------------------------------------------|
-| **API Gateway**      | `4004`       | Spring Cloud Gateway — routes all inbound traffic, validates JWTs |
-| **Auth Service**     | `4005`       | Issues & validates JWT tokens, user login                         |
-| **Patient Service**  | `4000`       | CRUD for patient records; publishes events to Kafka via gRPC      |
-| **Billing Service**  | `4001`, `9001` | gRPC server for billing account management                      |
-| **Analytics Service**| `4002`       | Kafka consumer that processes patient events                      |
-| **Infrastructure**   | —            | AWS CDK stack (deployed to LocalStack)                            |
-
----
-
-## 🛠️ Tech Stack
+## Tech Stack
 
 - **Java 21** + **Spring Boot 3.5**
 - **Spring Cloud Gateway** (WebFlux) — API Gateway & JWT filter
 - **Spring Data JPA** + **PostgreSQL** — persistence
-- **gRPC** (protobuf) — inter-service communication (Patient ↔ Billing)
-- **Apache Kafka / AWS MSK** — async event streaming (Patient → Analytics)
+- **gRPC** (protobuf) — inter-service communication (Patient <-> Billing)
+- **Apache Kafka / AWS MSK** — async event streaming (Patient -> Analytics)
 - **AWS CDK** (Java) — infrastructure as code
 - **LocalStack** — local AWS cloud emulation (ECS Fargate, RDS, MSK, ELB)
 - **Docker** — containerised builds for every service
@@ -65,7 +31,7 @@ A cloud-native, microservices-based patient management system built with **Java 
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 patient-management/
@@ -85,7 +51,7 @@ patient-management/
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
@@ -130,25 +96,25 @@ http://<ALB_DNS_NAME>:4004
 
 #### Auth Endpoints
 
-| Method | Path            | Auth Required | Description        |
-|--------|-----------------|---------------|--------------------|
-| POST   | `/auth/login`   | No            | Obtain JWT token   |
-| GET    | `/auth/validate`| Yes (JWT)     | Validate JWT token |
+| Method | Path             | Auth Required | Description        |
+|--------|------------------|---------------|--------------------|
+| POST   | `/auth/login`    | No            | Obtain JWT token   |
+| GET    | `/auth/validate` | Yes (JWT)     | Validate JWT token |
 
 #### Patient Endpoints
 
-| Method | Path                   | Auth Required | Description              |
-|--------|------------------------|---------------|--------------------------|
-| GET    | `/api/patients`        | Yes (JWT)     | List all patients        |
-| POST   | `/api/patients`        | Yes (JWT)     | Create a new patient     |
-| PUT    | `/api/patients/{id}`   | Yes (JWT)     | Update a patient         |
-| DELETE | `/api/patients/{id}`   | Yes (JWT)     | Delete a patient         |
+| Method | Path                  | Auth Required | Description          |
+|--------|-----------------------|---------------|----------------------|
+| GET    | `/api/patients`       | Yes (JWT)     | List all patients    |
+| POST   | `/api/patients`       | Yes (JWT)     | Create a new patient |
+| PUT    | `/api/patients/{id}`  | Yes (JWT)     | Update a patient     |
+| DELETE | `/api/patients/{id}`  | Yes (JWT)     | Delete a patient     |
 
 ---
 
-## 🔐 Authentication Flow
+## Authentication Flow
 
-1. `POST /auth/login` with credentials → receive a **JWT token**
+1. `POST /auth/login` with credentials — receive a **JWT token**
 2. Include the token in subsequent requests:
    ```
    Authorization: Bearer <token>
@@ -157,7 +123,7 @@ http://<ALB_DNS_NAME>:4004
 
 ---
 
-## 📡 gRPC — Billing Service
+## gRPC — Billing Service
 
 The Patient Service communicates with the Billing Service via **gRPC** on port `9001` to create billing accounts when a new patient is registered.
 
@@ -165,7 +131,7 @@ Sample gRPC request files are in [`grpc-requests/billing-service/`](grpc-request
 
 ---
 
-## 📊 Kafka — Analytics
+## Kafka — Analytics
 
 When a patient is created or modified, the Patient Service publishes a **Protobuf-encoded event** to Kafka. The Analytics Service consumes these events for downstream processing.
 
@@ -173,18 +139,18 @@ Proto definitions are in each service's `src/main/proto/` directory.
 
 ---
 
-## 📖 API Documentation (Swagger UI)
+## API Documentation (Swagger UI)
 
 Swagger UI is served via the API Gateway:
 
-| Service         | Docs Path              |
-|-----------------|------------------------|
-| Patient Service | `/api-docs/patients`   |
-| Auth Service    | `/api-docs/auth`       |
+| Service         | Docs Path            |
+|-----------------|----------------------|
+| Patient Service | `/api-docs/patients` |
+| Auth Service    | `/api-docs/auth`     |
 
 ---
 
-## 🧪 Integration Tests
+## Integration Tests
 
 Integration tests are located in the [`integration-tests/`](integration-tests/) module and test the full system end-to-end.
 
@@ -195,7 +161,7 @@ mvn test
 
 ---
 
-## 🐳 Docker
+## Docker
 
 Each service has its own multi-stage `Dockerfile`:
 
@@ -208,20 +174,20 @@ docker run -p 4000:4000 patient-service
 
 ---
 
-## 🌐 Service Ports Reference
+## Service Ports Reference
 
-| Service              | HTTP Port | gRPC Port |
-|----------------------|-----------|-----------|
-| API Gateway          | 4004      | —         |
-| Auth Service         | 4005      | —         |
-| Patient Service      | 4000      | —         |
-| Billing Service      | 4001      | 9001      |
-| Analytics Service    | 4002      | —         |
-| LocalStack           | 4566      | —         |
+| Service           | HTTP Port | gRPC Port |
+|-------------------|-----------|-----------|
+| API Gateway       | 4004      | —         |
+| Auth Service      | 4005      | —         |
+| Patient Service   | 4000      | —         |
+| Billing Service   | 4001      | 9001      |
+| Analytics Service | 4002      | —         |
+| LocalStack        | 4566      | —         |
 
 ---
 
-## 🗂️ Sample HTTP Requests
+## Sample HTTP Requests
 
 Pre-built request files (compatible with the IntelliJ HTTP Client and VS Code REST Client) are available under [`api-requests/`](api-requests/):
 
@@ -234,7 +200,7 @@ Pre-built request files (compatible with the IntelliJ HTTP Client and VS Code RE
 
 ---
 
-## 📝 License
+## License
 
 This project is for educational purposes.
 
