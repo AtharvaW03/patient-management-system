@@ -1,206 +1,152 @@
 # Patient Management System
 
-A cloud-native, microservices-based patient management system built with **Java 21**, **Spring Boot 3**, **gRPC**, **Apache Kafka**, and deployed via **AWS CDK** on **LocalStack**.
-
----
+A microservices-based patient management system built with Spring Boot, designed to manage patient records, authentication, billing, and analytics. The system is containerized with Docker and deployable to AWS via LocalStack using the AWS CDK.
 
 ## Services
 
-| Service              | Port(s)        | Description                                                       |
-|----------------------|----------------|-------------------------------------------------------------------|
-| **API Gateway**      | `4004`         | Spring Cloud Gateway — routes all inbound traffic, validates JWTs |
-| **Auth Service**     | `4005`         | Issues & validates JWT tokens, user login                         |
-| **Patient Service**  | `4000`         | CRUD for patient records; publishes events to Kafka via gRPC      |
-| **Billing Service**  | `4001`, `9001` | gRPC server for billing account management                        |
-| **Analytics Service**| `4002`         | Kafka consumer that processes patient events                      |
-| **Infrastructure**   | —              | AWS CDK stack (deployed to LocalStack)                            |
+| Service | Port | Description |
+|---|---|---|
+| api-gateway | 4004 | Spring Cloud Gateway — entry point for all client requests, handles JWT validation and routing |
+| auth-service | 4005 | Handles user login and JWT token generation using Spring Security |
+| patient-service | 4000 | Core CRUD operations for patient records, exposes REST API and publishes Kafka events |
+| billing-service | 4001 / 9001 | Manages billing accounts, exposes a gRPC server on port 9001 |
+| analytics-service | 4002 | Consumes Kafka events from patient-service for analytics processing |
+| infrastructure | — | AWS CDK stack that provisions VPC, ECS Fargate, RDS PostgreSQL, MSK Kafka, and an Application Load Balancer via LocalStack |
+| integration-tests | — | End-to-end tests using REST Assured that run against the full deployed stack |
 
----
+## Technology Stack
 
-## Tech Stack
+- Java 21
+- Spring Boot 3.5.7
+- Spring Cloud Gateway (WebFlux)
+- Spring Security with JWT (jjwt 0.12.6)
+- Spring Data JPA with PostgreSQL
+- Apache Kafka with Protobuf serialization
+- gRPC (grpc-java 1.69.0, protobuf-java 4.29.1)
+- AWS CDK (Java) for infrastructure as code
+- LocalStack for local AWS emulation
+- Docker with multi-stage builds
+- REST Assured for integration testing
 
-- **Java 21** + **Spring Boot 3.5**
-- **Spring Cloud Gateway** (WebFlux) — API Gateway & JWT filter
-- **Spring Data JPA** + **PostgreSQL** — persistence
-- **gRPC** (protobuf) — inter-service communication (Patient <-> Billing)
-- **Apache Kafka / AWS MSK** — async event streaming (Patient -> Analytics)
-- **AWS CDK** (Java) — infrastructure as code
-- **LocalStack** — local AWS cloud emulation (ECS Fargate, RDS, MSK, ELB)
-- **Docker** — containerised builds for every service
-- **Springdoc OpenAPI / Swagger UI** — REST API documentation
+## Prerequisites
 
----
+- Java 21
+- Maven 3.9+
+- Docker
+- AWS CLI
+- LocalStack
+- IntelliJ IDEA (recommended, HTTP client files included)
 
 ## Project Structure
 
 ```
 patient-management/
-├── api-gateway/          # Spring Cloud Gateway — routing & JWT validation
-├── auth-service/         # JWT auth service (login, token validation)
-├── patient-service/      # Patient CRUD REST API + Kafka producer + gRPC client
-├── billing-service/      # gRPC server for billing accounts
-├── analytics-service/    # Kafka consumer for patient events
-├── infrastructure/       # AWS CDK stack (LocalStack deployment)
-├── integration-tests/    # End-to-end integration tests
-├── api-requests/         # Sample HTTP requests (IntelliJ / VS Code REST Client)
-│   ├── auth-service/
-│   └── patient-service/
-└── grpc-requests/        # Sample gRPC requests
-    └── billing-service/
+  api-gateway/          Spring Cloud Gateway with JWT filter
+  auth-service/         Authentication and token issuance
+  patient-service/      Patient CRUD REST API
+  billing-service/      gRPC billing service
+  analytics-service/    Kafka consumer for analytics
+  infrastructure/       AWS CDK stack (LocalStack)
+  integration-tests/    End-to-end integration tests
+  api-requests/         IntelliJ HTTP client request files
+  grpc-requests/        IntelliJ gRPC request files
 ```
 
----
+## Running Locally with LocalStack
 
-## Getting Started
-
-### Prerequisites
-
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- [LocalStack](https://localstack.cloud/) (`pip install localstack` or Docker image)
-- [AWS CLI](https://aws.amazon.com/cli/) (configured with dummy credentials for LocalStack)
-- Java 21+
-- Maven 3.9+
-
-### 1. Start LocalStack
-
-```bash
-localstack start
-```
-
-### 2. Deploy Infrastructure
-
-```bash
-cd infrastructure
-mvn clean package -q
-java -cp target/infrastructure-1.0-SNAPSHOT.jar com.pm.stack.LocalStack
-bash localstack-deploy.sh
-```
-
-This provisions the following AWS resources locally via CloudFormation:
-- **VPC** with public/private subnets
-- **RDS PostgreSQL** instances for `auth-service` and `patient-service`
-- **MSK (Kafka)** cluster for event streaming
-- **ECS Fargate** cluster with service discovery (Cloud Map)
-- **Application Load Balancer** (ALB) exposing the API Gateway on port `4004`
-
-> After deployment, the script outputs the ALB DNS name. Use that as your base URL.
-
-### 3. API Access
-
-All requests go through the **API Gateway** on port `4004`.
-
-#### Base URL (LocalStack ALB)
-```
-http://<ALB_DNS_NAME>:4004
-```
-
-#### Auth Endpoints
-
-| Method | Path             | Auth Required | Description        |
-|--------|------------------|---------------|--------------------|
-| POST   | `/auth/login`    | No            | Obtain JWT token   |
-| GET    | `/auth/validate` | Yes (JWT)     | Validate JWT token |
-
-#### Patient Endpoints
-
-| Method | Path                  | Auth Required | Description          |
-|--------|-----------------------|---------------|----------------------|
-| GET    | `/api/patients`       | Yes (JWT)     | List all patients    |
-| POST   | `/api/patients`       | Yes (JWT)     | Create a new patient |
-| PUT    | `/api/patients/{id}`  | Yes (JWT)     | Update a patient     |
-| DELETE | `/api/patients/{id}`  | Yes (JWT)     | Delete a patient     |
-
----
-
-## Authentication Flow
-
-1. `POST /auth/login` with credentials — receive a **JWT token**
-2. Include the token in subsequent requests:
+1. Start LocalStack:
+   ```bash
+   localstack start
    ```
-   Authorization: Bearer <token>
+
+2. Build all service Docker images:
+   ```bash
+   docker build -t auth-service ./auth-service
+   docker build -t patient-service ./patient-service
+   docker build -t billing-service ./billing-service
+   docker build -t analytics-service ./analytics-service
+   docker build -t api-gateway ./api-gateway
    ```
-3. The API Gateway's `JwtValidation` filter intercepts every `/api/**` request and validates the token against the Auth Service before forwarding.
 
----
+3. Deploy the CDK stack to LocalStack:
+   ```bash
+   cd infrastructure
+   bash localstack-deploy.sh
+   ```
+   The script will output the Load Balancer DNS name which is used as the base URL for all API requests.
 
-## gRPC — Billing Service
+## API Overview
 
-The Patient Service communicates with the Billing Service via **gRPC** on port `9001` to create billing accounts when a new patient is registered.
+All requests go through the API Gateway at port `4004`. Protected routes require a `Bearer` token in the `Authorization` header.
 
-Sample gRPC request files are in [`grpc-requests/billing-service/`](grpc-requests/billing-service/).
+### Authentication
 
----
+**Login**
+```
+POST /auth/login
+Content-Type: application/json
 
-## Kafka — Analytics
+{
+  "email": "testuser@test.com",
+  "password": "password123"
+}
+```
+Returns a JWT token to use in subsequent requests.
 
-When a patient is created or modified, the Patient Service publishes a **Protobuf-encoded event** to Kafka. The Analytics Service consumes these events for downstream processing.
+**Validate Token**
+```
+GET /auth/validate
+Authorization: Bearer <token>
+```
 
-Proto definitions are in each service's `src/main/proto/` directory.
+### Patient Endpoints
 
----
+All patient endpoints require a valid JWT token.
 
-## API Documentation (Swagger UI)
+| Method | Path | Description |
+|---|---|---|
+| GET | /api/patients | Retrieve all patients |
+| POST | /api/patients | Create a new patient |
+| PUT | /api/patients/{id} | Update an existing patient |
+| DELETE | /api/patients/{id} | Delete a patient |
 
-Swagger UI is served via the API Gateway:
+**Create Patient Request Body**
+```json
+{
+  "name": "John Doe",
+  "email": "john@example.com",
+  "address": "123 Main St",
+  "dateOfBirth": "1990-01-01",
+  "registeredDate": "2025-01-01"
+}
+```
 
-| Service         | Docs Path            |
-|-----------------|----------------------|
-| Patient Service | `/api-docs/patients` |
-| Auth Service    | `/api-docs/auth`     |
+### Billing (gRPC)
 
----
+The billing service exposes a gRPC server on port `9001`. Sample requests are available in the `grpc-requests/` directory.
+
+## Infrastructure
+
+The `infrastructure` module uses AWS CDK to define the full deployment stack:
+
+- **VPC** with 2 availability zones
+- **RDS PostgreSQL 17** instances for `auth-service` and `patient-service`
+- **Amazon MSK (Kafka)** cluster for event streaming between `patient-service` and `analytics-service`
+- **ECS Fargate** tasks for all services, registered under a Cloud Map namespace for service discovery
+- **Application Load Balancer** routing traffic to the API Gateway
+
+The stack is synthesized to a CloudFormation template (`infrastructure/cdk.out/localstack.template.json`) and deployed via LocalStack for local development.
 
 ## Integration Tests
 
-Integration tests are located in the [`integration-tests/`](integration-tests/) module and test the full system end-to-end.
+Integration tests use REST Assured and target the full deployed stack at `http://localhost:4004`. Run them after deployment:
 
 ```bash
 cd integration-tests
 mvn test
 ```
 
----
+## Request Files
 
-## Docker
-
-Each service has its own multi-stage `Dockerfile`:
-
-```bash
-# Example: build and run patient-service
-cd patient-service
-docker build -t patient-service .
-docker run -p 4000:4000 patient-service
-```
-
----
-
-## Service Ports Reference
-
-| Service           | HTTP Port | gRPC Port |
-|-------------------|-----------|-----------|
-| API Gateway       | 4004      | —         |
-| Auth Service      | 4005      | —         |
-| Patient Service   | 4000      | —         |
-| Billing Service   | 4001      | 9001      |
-| Analytics Service | 4002      | —         |
-| LocalStack        | 4566      | —         |
-
----
-
-## Sample HTTP Requests
-
-Pre-built request files (compatible with the IntelliJ HTTP Client and VS Code REST Client) are available under [`api-requests/`](api-requests/):
-
-- [`api-requests/auth-service/login.http`](api-requests/auth-service/login.http)
-- [`api-requests/auth-service/validate.http`](api-requests/auth-service/validate.http)
-- [`api-requests/patient-service/create-patient.http`](api-requests/patient-service/create-patient.http)
-- [`api-requests/patient-service/get-patients.http`](api-requests/patient-service/get-patients.http)
-- [`api-requests/patient-service/update-patient.http`](api-requests/patient-service/update-patient.http)
-- [`api-requests/patient-service/delete-patient.http`](api-requests/patient-service/delete-patient.http)
-
----
-
-## License
-
-This project is for educational purposes.
+Pre-built HTTP request files for the IntelliJ IDEA HTTP client are located in `api-requests/`. After logging in, the token is automatically stored as a client variable and used in subsequent requests.
 
