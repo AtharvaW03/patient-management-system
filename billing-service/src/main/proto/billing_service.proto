@@ -1,0 +1,23 @@
+//this file defines the protobuf schema for the Billing Service
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "billing";
+
+// The BillingService defines the RPC methods for billing operations
+service BillingService{
+  rpc CreateBillingAccount(BillingRequest) returns (BillingResponse);
+}
+
+// BillingRequest represents the request message for creating a billing account
+message BillingRequest{
+  string patientId = 1;
+  string name = 2;
+  string email = 3;
+}
+
+// BillingResponse represents the response message after creating a billing account
+message BillingResponse{
+  string accountId = 1;
+  string status = 2; // e.g., "SUCCESS", "FAILURE"
+}

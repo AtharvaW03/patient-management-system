@@ -1,0 +1,13 @@
+### Updates an existing patient entity
+PUT http://localhost:4000/patients/123e4567-e89b-12d3-a456-426614174000
+// content-type is used for indicating the media type of the resource being sent to the server
+Content-Type: application/json
+
+{
+  "name": "John Doe UPDATED",
+  "email": "john.doe@example.com",
+  "address": "abcd",
+  "dateOfBirth": "2025-12-12"
+}
+
+###

@@ -1,0 +1,15 @@
+### Creates a new patient entity
+POST http://lb-77f95133.elb.localhost.localstack.cloud:4004/api/patients
+// content-type is used for indicating the media type of the resource being sent to the server
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "name": "testing testing",
+    "email": "yaya@email.com",
+    "address": "abcd",
+    "dateOfBirth": "2025-12-12",
+    "registeredDate": "2025-12-12"
+}
+
+###
